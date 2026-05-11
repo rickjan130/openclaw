@@ -142,16 +142,20 @@ function shouldSkipScriptPreflightPathError(
   return !!(errorCode && SKIPPABLE_SCRIPT_PREFLIGHT_FS_ERROR_CODES.has(errorCode));
 }
 
-function resolvePreflightRelativePath(params: { rootDir: string; absPath: string }): string | null {
+function resolvePreflightRootReadPath(params: {
+  rootDir: string;
+  rootReal: string;
+  absPath: string;
+}): string | null {
   const root = path.resolve(params.rootDir);
   const candidate = path.resolve(params.absPath);
   const relative = path.relative(root, candidate);
   if (/^\.\.(?:[\\/]|$)/u.test(relative) || path.isAbsolute(relative)) {
     return null;
   }
-  // Preserve literal "~" path segments under the workdir. Root reads
-  // expand home prefixes for relative paths, so normalize `~/...` to `./~/...`.
-  return /^~(?:$|[\\/])/u.test(relative) ? `.${path.sep}${relative}` : relative;
+  // Root reads expand any path that normalizes to `~/...`; use a canonical
+  // in-root absolute path when the workdir really contains a leading "~" segment.
+  return /^~(?:$|[\\/])/u.test(relative) ? path.join(params.rootReal, relative) : relative;
 }
 
 function isShellEnvAssignmentToken(token: string): boolean {
@@ -973,11 +977,12 @@ async function validateScriptFileForShellBleed(params: {
     const absPath = path.isAbsolute(relOrAbsPath)
       ? path.resolve(relOrAbsPath)
       : path.resolve(params.workdir, relOrAbsPath);
-    const relativePath = resolvePreflightRelativePath({
+    const rootReadPath = resolvePreflightRootReadPath({
       rootDir: params.workdir,
+      rootReal: workspaceRoot.rootReal,
       absPath,
     });
-    if (!relativePath) {
+    if (!rootReadPath) {
       continue;
     }
 
@@ -987,7 +992,7 @@ async function validateScriptFileForShellBleed(params: {
     // Use non-blocking open to avoid stalls if a path is swapped to a FIFO.
     let content: string;
     try {
-      const safeRead = await workspaceRoot.read(relativePath, {
+      const safeRead = await workspaceRoot.read(rootReadPath, {
         nonBlockingRead: true,
         symlinks: "follow-within-root",
         maxBytes: 512 * 1024,

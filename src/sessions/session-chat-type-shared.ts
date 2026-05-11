@@ -19,13 +19,18 @@ export function deriveSessionChatTypeFromScopedKey(
   > = [],
 ): SessionKeyChatType {
   const tokens = new Set(scopedSessionKey.split(":").filter(Boolean));
-  if (tokens.has("group")) {
+  if (tokens.has("group") || tokensHasLegacyPrefix(tokens, "group-")) {
     return "group";
   }
-  if (tokens.has("channel")) {
+  if (tokens.has("channel") || tokensHasLegacyPrefix(tokens, "channel-")) {
     return "channel";
   }
-  if (tokens.has("direct") || tokens.has("dm")) {
+  if (
+    tokens.has("direct") ||
+    tokens.has("dm") ||
+    tokensHasLegacyPrefix(tokens, "direct-") ||
+    tokensHasLegacyPrefix(tokens, "dm-")
+  ) {
     return "direct";
   }
   const builtInLegacy = deriveBuiltInLegacySessionChatType(scopedSessionKey);
@@ -39,6 +44,15 @@ export function deriveSessionChatTypeFromScopedKey(
     }
   }
   return "unknown";
+}
+
+function tokensHasLegacyPrefix(tokens: Set<string>, prefix: string): boolean {
+  for (const token of tokens) {
+    if (token.startsWith(prefix)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /**
