@@ -190,12 +190,10 @@ test("sessions.reset emits enriched session_end and session_start hooks", async 
   expect(endEvent.sessionKey).toBe("agent:main:main");
   expect(endEvent.reason).toBe("new");
   expect(endEvent.transcriptArchived).toBe(true);
-  const archivedSessionFile = expectStringWithPrefix(
-    endEvent.sessionFile,
-    path.join(dir, "sess-main.jsonl.reset."),
-    "archived session file",
-  );
-  expect(path.dirname(archivedSessionFile)).toBe(dir);
+  const archivedSessionFile = expectStringValue(endEvent.sessionFile, "archived session file");
+  expect(path.basename(archivedSessionFile).startsWith("sess-main.jsonl.reset.")).toBe(true);
+  const archivedStat = await fs.stat(archivedSessionFile);
+  expect(archivedStat.isFile()).toBe(true);
   expect(endEvent.nextSessionId).toBe(startEvent.sessionId);
   expectMainHookContext(endContext, "sess-main");
   expect(startEvent.sessionKey).toBe("agent:main:main");
